@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interactive Vacation Savings Tracker — Cass Creatives</title>
+<style>
+  :root{
+    --bg:#F9F8F6; --text:#2E2E2E; --muted:#8A8278;
+    --primary:#6B7A6F; --secondary:#D4A574; --surface:#FFFFFF; --border:#E0DED8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:2rem; background:var(--bg); color:var(--text);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif; display:flex; justify-content:center;
+  }
+  .tracker-container{
+    width:100%; max-width:640px; background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,.05); padding:2rem;
+  }
+  h1{ font-family: "Playfair Display", Georgia, serif; font-size:2rem; margin:.25rem 0; text-align:center}
+  h2{ font-family: Raleway, Arial, sans-serif; letter-spacing:.1em; text-transform:uppercase; font-size:1rem; color:var(--muted); text-align:center; margin:0 0 1rem}
+  .key{ display:flex; justify-content:space-around; gap:1rem; flex-wrap:wrap; margin:0 0 1.25rem}
+  .key-item{ display:flex; align-items:center; gap:.5rem }
+  .jar{
+    border:3px solid var(--primary); border-radius:30px; width:80%; height:300px; margin:0 auto 1.25rem;
+    background: linear-gradient(to top, #E8F5E8 0%, #E8F5E8 var(--fill,0%), #fff var(--fill,0%), #fff 100%);
+    overflow:hidden; position:relative; display:flex; align-items:flex-end; justify-content:center; padding:1rem;
+  }
+  .jar-content{ display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-end; gap:.5rem; width:100%; height:100%; padding:1rem;}
+  .savings-icon{ font-size:1.5rem; animation:fadeIn .4s ease-in; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)} }
+  .controls{ display:flex; justify-content:center; gap:.75rem; flex-wrap:wrap; margin-bottom:1rem }
+  button{
+    border:0; border-radius:8px; padding:.7rem 1rem; font-size:1rem; cursor:pointer; transition:filter .2s ease;
+    display:flex; align-items:center; gap:.5rem;
+  }
+  .add{ background:var(--primary); color:#fff }
+  .add:hover{ filter:brightness(.95) }
+  .reset{ background:var(--secondary); color:#fff; border-radius:6px; padding:.5rem .9rem; font-size:.95rem }
+  .goal{ text-align:center; color:var(--primary); margin:.5rem 0 0.5rem }
+  .progress-bar{ width:100%; height:20px; background:#E0DED8; border-radius:10px; overflow:hidden; margin:.5rem 0 0.25rem }
+  .progress-fill{ height:100%; background:linear-gradient(90deg, var(--primary), #8FA693); border-radius:10px; width:0%; transition:width .4s ease }
+  .stats{ display:flex; justify-content:space-between; color:var(--muted); font-size:.92rem; margin-top:.5rem }
+  footer{ text-align:center; color:#B0ACA8; font-size:.8rem; margin-top:1rem }
+  @media (max-width:768px){ body{padding:1rem} .tracker-container{padding:1.25rem} .jar{height:250px} }
+  .row{ display:flex; gap:.5rem; justify-content:center; margin:.5rem 0 1rem; flex-wrap:wrap }
+  input[type="number"], input[type="text"]{
+    border:1px solid var(--border); border-radius:8px; padding:.6rem .7rem; font-size:1rem; width:150px; background:#fff
+  }
+  .small{ font-size:.85rem; color:var(--muted); text-align:center; margin-top:.25rem }
+</style>
+</head>
+<body>
+  <main class="tracker-container">
+    <h1 id="title">Vacation Fund</h1>
+    <h2 id="subtitle">Adventure Awaits</h2>
+
+    <div class="row" aria-label="Settings">
+      <input id="titleInput" type="text" placeholder="Title" />
+      <input id="subtitleInput" type="text" placeholder="Subtitle" />
+      <input id="goalInput" type="number" min="1" step="1" placeholder="Goal ($)" />
+      <button class="reset" id="savePrefs">Save</button>
+    </div>
+
+    <div class="key">
+      <div class="key-item"><span>✈️</span><span>= $100</span></div>
+      <div class="key-item"><span>🧳</span><span>= $50</span></div>
+      <div class="key-item"><span>🌴</span><span>= $25</span></div>
+    </div>
+
+    <div class="jar" id="jar" style="--fill:0%">
+      <div class="jar-content" id="icons"></div>
+    </div>
+
+    <div class="controls">
+      <button class="add" data-amount="100" data-icon="✈️"><span>✈️</span><span>Add $100</span></button>
+      <button class="add" data-amount="50"  data-icon="🧳"><span>🧳</span><span>Add $50</span></button>
+      <button class="add" data-amount="25"  data-icon="🌴"><span>🌴</span><span>Add $25</span></button>
+    </div>
+
+    <div class="goal">
+      <p><strong>Goal: $<span id="goal">2000</span></strong></p>
+      <div class="progress-bar"><div class="progress-fill" id="bar"></div></div>
+      <p><strong>Saved: $<span id="saved">0</span></strong></p>
+      <div class="stats">
+        <span>Remaining: $<span id="remain">2000</span></span>
+        <span><span id="pct">0</span>% Complete</span>
+      </div>
+      <button class="reset" id="reset">Reset Tracker</button>
+      <div class="small">Data is saved in your browser only (private to this device).</div>
+    </div>
+    <footer>© Cass Creatives • Interactive Savings Tracker</footer>
+  </main>
+
+<script>
+  // --- Storage keys (change prefix to create separate trackers) ---
+  const K = {
+    entries: "cass_vacation_entries",
+    goal:    "cass_vacation_goal",
+    title:   "cass_vacation_title",
+    subtitle:"cass_vacation_subtitle",
+  };
+
+  // --- State ---
+  let entries = JSON.parse(localStorage.getItem(K.entries) || "[]");
+  let goal = parseInt(localStorage.getItem(K.goal) || "2000", 10);
+  let title = localStorage.getItem(K.title) || "Vacation Fund";
+  let subtitle = localStorage.getItem(K.subtitle) || "Adventure Awaits";
+
+  // --- Elements ---
+  const $ = id => document.getElementById(id);
+  const iconsEl = $("icons"), barEl = $("bar"), jarEl = $("jar");
+  const savedEl = $("saved"), goalEl = $("goal"), remainEl = $("remain"), pctEl = $("pct");
+  const titleEl = $("title"), subtitleEl = $("subtitle");
+  const titleInput = $("titleInput"), subtitleInput = $("subtitleInput"), goalInput = $("goalInput");
+
+  function render(){
+    // Header
+    titleEl.textContent = title;
+    subtitleEl.textContent = subtitle;
+    goalEl.textContent = goal;
+
+    // Compute totals
+    const total = entries.reduce((s,e)=>s+e.amount,0);
+    savedEl.textContent = total;
+    const remain = Math.max(0, goal - total);
+    remainEl.textContent = remain;
+    const pct = Math.min(100, Math.round((total / goal) * 100));
+    pctEl.textContent = pct;
+
+    // Progress visuals
+    barEl.style.width = pct + "%";
+    jarEl.style.setProperty("--fill", pct + "%");
+
+    // Icons
+    iconsEl.innerHTML = "";
+    entries.forEach((e,i)=>{
+      const span = document.createElement("span");
+      span.className = "savings-icon";
+      span.style.animationDelay = (i * 0.06) + "s";
+      span.textContent = e.icon;
+      iconsEl.appendChild(span);
+    });
+  }
+
+  // Add buttons
+  document.querySelectorAll(".add").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const amount = parseInt(btn.dataset.amount, 10);
+      const icon = btn.dataset.icon;
+      entries.push({ id: Date.now(), amount, icon, date: new Date().toISOString() });
+      localStorage.setItem(K.entries, JSON.stringify(entries));
+      render();
+    });
+  });
+
+  // Reset
+  $("reset").addEventListener("click", ()=>{
+    if (confirm("Reset tracker? This will clear saved progress on this device.")) {
+      entries = [];
+      localStorage.setItem(K.entries, "[]");
+      render();
+    }
+  });
+
+  // Save prefs
+  $("savePrefs").addEventListener("click", ()=>{
+    const g = parseInt(goalInput.value || goal, 10);
+    if (!isNaN(g) && g > 0) { goal = g; localStorage.setItem(K.goal, String(goal)); }
+    if (titleInput.value.trim())   { title = titleInput.value.trim(); localStorage.setItem(K.title, title); }
+    if (subtitleInput.value.trim()){ subtitle = subtitleInput.value.trim(); localStorage.setItem(K.subtitle, subtitle); }
+    render();
+  });
+
+  // Prefill inputs
+  goalInput.value = goal; titleInput.value = title; subtitleInput.value = subtitle;
+
+  // First render
+  render();
+</script>
+</body>
+</html>
